@@ -4,6 +4,8 @@ import { ForeignOverwriteError, MuteRegistry, leaderTroops, roleNames } from "./
 import { authorize, durationMs, formatRemaining } from "./tysta.js";
 import { reopen, shouldReopen, sweep, troopChatIds } from "./threads.js";
 import { createEventLog, who } from "./eventlog.js";
+import { watchReply, watchableTroops } from "./bevaka.js";
+import { WatchRegistry } from "./watches.js";
 
 dotenv.config();
 
@@ -15,7 +17,9 @@ if (!DISCORD_TOKEN) {
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds],
+  // GuildMessages is for /bevaka: that a message was written, by whom and
+  // where. Not MessageContent — the bot never sees what anyone wrote.
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages],
 });
 
 // #server-logg: what the bot did, for moderators. Unset → off.
@@ -28,6 +32,7 @@ const eventLog = createEventLog({
     : null,
 });
 const mutes = new MuteRegistry(client, eventLog.log);
+const watches = new WatchRegistry(client, eventLog.log);
 
 client.once("clientReady", async () => {
   console.log(`✅ ${client.user.tag} is online and ready!`);
@@ -55,6 +60,9 @@ client.once("clientReady", async () => {
       console.error(`Kunde inte gå igenom patrulltrådar i ${guild.id}:`, error);
       summary.push(`⚠️ kunde inte gå igenom patrulltrådarna (${error.code ?? error.message})`);
     }
+    // Nothing to restore: a watch lives in the chat's overwrites. Counted so
+    // the startup line says how many leaders the bot is sending DMs to.
+    summary.push(`${watches.count(guild)} bevakningar`);
     eventLog.log(`🟢 WSJ27-boten startade: ${summary.join(", ")}`);
   }
 });
@@ -71,6 +79,15 @@ client.on("threadUpdate", async (_before, thread) => {
   } catch (error) {
     console.error(`Kunde inte öppna patrulltråd ${thread.id}:`, error);
     eventLog.log(`⚠️ avd ${troop}: kunde inte öppna patrulltråden <#${thread.id}> igen (${error.code ?? error.message})`);
+  }
+});
+
+// A leader who runs /bevaka gets a DM when the troop writes. See src/watches.js.
+client.on("messageCreate", (message) => {
+  try {
+    watches.handleMessage(message);
+  } catch (error) {
+    console.error(`Kunde inte hantera meddelande ${message.id} för bevakning:`, error);
   }
 });
 
@@ -163,11 +180,37 @@ async function handleTystade(interaction) {
   await interaction.reply(ephemeral(lines.join("\n")));
 }
 
+async function handleBevaka(interaction) {
+  const troops = watchableTroops(roleNames(interaction.member));
+  if (troops.length === 0) {
+    return interaction.reply(ephemeral("Kommandot kan bara avdelningens ledare använda."));
+  }
+
+  // An overwrite and a DM per troop; past three seconds Discord drops the interaction.
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const lines = [];
+  for (const troop of troops) {
+    const outcome = await watches.watch(interaction.guild, { troop, user: interaction.user });
+    lines.push(watchReply(outcome, troop));
+  }
+  await interaction.editReply(lines.join("\n"));
+}
+
+async function handleSlutaBevaka(interaction) {
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const troops = await watches.unwatchAll(interaction.guild, interaction.user.id, "avslutad med /sluta-bevaka");
+  await interaction.editReply(
+    troops.length ? `🔕 Du bevakar inte längre avdelning ${troops.join(", ")}.` : "Du bevakade ingen avdelning."
+  );
+}
+
 const handlers = {
   ping: handlePing,
   tysta: handleTysta,
   "häv-tystnad": handleHav,
   tystade: handleTystade,
+  bevaka: handleBevaka,
+  "sluta-bevaka": handleSlutaBevaka,
 };
 
 client.on("interactionCreate", async (interaction) => {

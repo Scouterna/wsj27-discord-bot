@@ -220,6 +220,23 @@ test("a member overwrite of any other shape is not a mute: reconcile and lift le
   assert.ok(chat.permissionOverwrites.cache.has("2003"));
 });
 
+test("a leader's watch marker is the bot's own: reconcile neither lifts it nor reports it as foreign", async (t) => {
+  const guild = fakeGuild({ troops: ["12"] });
+  const chat = guild.channels.cache.get("chat-12");
+  chat.permissionOverwrites.cache.set("leader", {
+    id: "leader",
+    type: OverwriteType.Member,
+    allow: { bitfield: 0n },
+    deny: { bitfield: 0n },
+  });
+  const warn = t.mock.method(console, "warn", () => {});
+
+  await new MuteRegistry(fakeClient).reconcile(guild);
+  assert.ok(chat.permissionOverwrites.cache.has("leader"));
+  assert.deepEqual(chat.permissionOverwrites.deletes, []);
+  assert.equal(warn.mock.callCount(), 0);
+});
+
 test("mute refuses, before touching anything, when a human-written overwrite is already there", async () => {
   const guild = fakeGuild({ troops: ["12"], foreign: { 12: ["2002"] } });
   const chat = guild.channels.cache.get("chat-12");

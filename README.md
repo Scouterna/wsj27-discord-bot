@@ -1,9 +1,9 @@
 # Discord WSJ27 Bot
 
 A Discord bot for WSJ 2027 Sverige. It lets a troop's leaders mute a
-participant in the troop's own channels for a while (`/tysta`), keeps the
-patrols' private threads from being archived, and confirms it is running
-(`/ping`).
+participant in the troop's own channels for a while (`/tysta`), sends a leader
+a DM when their troop writes (`/bevaka`), keeps the patrols' private threads
+from being archived, and confirms it is running (`/ping`).
 
 The bot was written to let troops claim unique names from a fixed list —
 `/take`, `/return`, `/list`, backed by a `claims.json` on an Azure Files share.
@@ -26,6 +26,8 @@ fail. `git log` has the code if any of it is wanted back.
 | `/tysta deltagare tid [anledning]` | `Ledare-NN`, administrators | Mutes a participant in troop NN's channels for 10 min – 1 week |
 | `/häv-tystnad deltagare` | same | Lifts a mute early |
 | `/tystade` | same | Lists the active mutes in the caller's troops |
+| `/bevaka` | `Ledare-NN` | Sends the caller a DM when something is written in troop NN's channels |
+| `/sluta-bevaka` | anyone who is watching | Turns the DMs off again |
 
 ### How `/tysta` works
 
@@ -67,6 +69,46 @@ overwrite when the time is up. Reading is untouched.
   the WSJ27 server (`@everyone` is 0; `Avdelningsledare` and `CMT` carry
   USE_APPLICATION_COMMANDS), so they do not even see `/tysta`.
 
+### How `/bevaka` works
+
+Past 2 500 members Discord stops sending **mobile push** for a channel set to
+"All messages"; only mentions still push
+([server caps](https://support.discord.com/hc/en-us/articles/33694251638295-Discord-Account-Caps-Server-Caps-and-More)).
+The WSJ27 server sits right at that line — 2 575 members on 2026-12-02, when a
+leader reported it — and nothing in the server's settings can lift it. A DM
+always pushes, so a leader who wants to hear the troop asks the bot for one.
+
+- **What is watched** is the troop's channels, found the same way as for
+  `/tysta` (`troopChannels`): `#NN-djur-chat` with its threads, the patrols'
+  private ones included, and the posts in `#NN-djur-ledarinfo`. Those are the
+  only channels the bot can see, so there is nothing else it could watch.
+- **What a DM says** is who wrote, where, and a link — never what. The bot runs
+  with the Guild Messages intent and *without* Message Content, so Discord does
+  not send it the text at all.
+- **At most one DM per window** (`WATCH_WINDOW_MS`, five minutes) per leader
+  and troop. The first message goes out at once; what follows is counted and
+  sent as one line when the window closes (`Throttle` in `src/bevaka.js`). A
+  quiet chat notifies immediately, a busy one twelve times an hour at most.
+- **Not sent** for the leader's own messages, for bots and system lines, and
+  for messages Discord already pushes: `@everyone`/`@here`, a mention of the
+  leader, or of `Ledare-NN`.
+- **The overwrite is the state.** A watch is an *empty* member overwrite for
+  the leader in the troop chat — allow 0, deny 0 (`isWatch` in `src/mutes.js`).
+  It changes nobody's access, Discord keeps it (checked against the live
+  server), and it needs no permission the bot did not already have: the same
+  Manage Permissions overwrite that writes a mute writes this. A restart loses
+  nothing but the open windows. Someone who deletes the entry in the channel's
+  permission list has turned that leader's watch off.
+- **Checked again before every DM.** The leader is fetched fresh and must still
+  hold `Ledare-NN`; one who has left the troop or the server, or has closed
+  their DMs, is unwatched and it is logged. A private thread is only mentioned
+  to a leader who holds Manage Threads in the chat, which is what lets them
+  open it.
+- **Turning it on proves it works.** `/bevaka` writes the marker and then sends
+  a confirmation DM. If Discord refuses the DM (`50007`: the leader does not
+  accept DMs from server members) the marker is removed and the leader is told
+  which setting to change.
+
 ## Patrol threads stay open
 
 Patrols have no channels of their own — four per troop would break Discord's
@@ -98,7 +140,11 @@ each, to a moderator-only channel (`LOG_CHANNEL_ID`; on the WSJ27 server
 | `🔇 avd NN: **Namn** tystad till … av **Ledare** — ”anledning”` | `/tysta` |
 | `🔈 avd NN: **Namn** kan skriva igen — hävd av **Ledare**` / `tiden gick ut` / `… efter omstart` | `/häv-tystnad`, expiry, reconcile |
 | `🧵 avd NN: patrulltråden #tråd arkiverades av Discord och öppnades igen` | a patrol thread reopened |
-| `🟢 WSJ27-boten startade: N tystnader kvar, M hävda, K patrulltrådar öppnade igen` | startup, with a `⚠️` part if a step failed |
+| `🔔 avd NN: **Ledare** bevakar avdelningens kanaler` | `/bevaka` |
+| `🔕 avd NN: **Ledare** bevakar inte längre — avslutad med /sluta-bevaka` / `är inte längre ledare i avdelningen` / `har lämnat servern` / `tar inte emot DM från boten` | `/sluta-bevaka`, or the check before a DM |
+| `🟢 WSJ27-boten startade: N tystnader kvar, M hävda, K patrulltrådar öppnade igen, B bevakningar` | startup, with a `⚠️` part if a step failed |
+
+The DMs themselves are not logged — only that a watch began or ended.
 
 Lines are buffered and sent every three seconds, batched under Discord's
 2000-character limit, and flushed on SIGTERM. A failed write is logged to
@@ -132,6 +178,11 @@ neither sees private threads it is not a member of, nor gets their
 `threadUpdate`, nor may list them archived. Missing, the startup log shows a
 `50001`/`50013` from the thread sweep, and threads quietly stay archived.
 
+`/bevaka` needs nothing added to this table. View Channel is what makes
+Discord send the bot a channel's message events, and Manage Permissions writes
+the marker. What it does need is the **Guild Messages** gateway intent, which
+is not a privileged one: nothing to switch on in the Developer Portal.
+
 ## Project structure
 
 ```
@@ -140,6 +191,8 @@ src/
 ├── deploy-commands.js    Slash command registration
 ├── tysta.js              Pure logic: role parsing, authorization, durations, notice format
 ├── mutes.js              Discord side: find troop channels, write/remove overwrites, reconcile
+├── bevaka.js             Pure logic: who may watch, the DM texts, the throttle
+├── watches.js            Discord side: the watch marker, messages in, DMs out
 ├── threads.js            Keep patrol threads (private threads in troop chats) unarchived
 ├── eventlog.js           Buffered lines to #server-logg (LOG_CHANNEL_ID)
 └── commands/
@@ -211,7 +264,8 @@ The bot holds no state of its own, mounts no volume and reads no files beyond
 its own source. The one thing it needs to remember — when each mute ends — it
 writes into Discord itself, as the notice in the troop chat (see *How `/tysta`
 works*), and reads back on startup. Restarting it loses nothing, and a mute
-survives a restart as long as its notice does.
+survives a restart as long as its notice does. Who is watching a troop
+(`/bevaka`) is in Discord too, as an empty member overwrite in the troop chat.
 
 It used to mount an Azure Files share at `/persistent` for `claims.json`. The
 share, its storage account `stdiscordwsj27botprodsec`, the resource group around
@@ -229,6 +283,14 @@ kind now**: it builds to GHCR, and runs wherever wsj27-infra deploys it.
 - **`/tysta` answers "Boten saknar behörighet"**: the bot's overwrite in that
   troop's channel is missing or points at the wrong id. Compare the id in the
   startup log with `local.wsj27_bot_user_id` in wsj27-infra.
+- **`/bevaka` answers that it cannot send a DM**: the leader has turned off
+  direct messages from server members for this server (server name → Privacy
+  Settings). Nothing was kept; they change the setting and run it again.
+- **A leader who ran `/bevaka` gets no DMs**: look in `#server-logg` for a `🔕`
+  line with the reason, then at the troop chat's permission list — the watch is
+  the entry for that leader with nothing allowed or denied, and it is gone if
+  someone tidied it away. No DM is sent for a message that mentions the leader,
+  `Ledare-NN` or `@everyone`; Discord pushes those itself.
 - **Bot appears healthy but does nothing**: check the guild count, not the pod.
   `kubectl -n proj-wsj27-prod logs -l app=discord-wsj27-bot` must show
   `Serving 1 guilds`. It read

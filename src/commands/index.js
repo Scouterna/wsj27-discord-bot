@@ -45,6 +45,18 @@ export const commands = [
     .setName("tystade")
     .setDescription("Visa vilka som är tystade i din avdelning just nu")
     .setContexts(InteractionContextType.Guild),
+
+  // The same gate as the tysta commands: visible to all who have commands,
+  // answered only for the troop's leaders (watchableTroops in src/bevaka.js).
+  new SlashCommandBuilder()
+    .setName("bevaka")
+    .setDescription("Få ett DM när något skrivs i din avdelnings kanaler")
+    .setContexts(InteractionContextType.Guild),
+
+  new SlashCommandBuilder()
+    .setName("sluta-bevaka")
+    .setDescription("Sluta få DM om nya meddelanden i din avdelnings kanaler")
+    .setContexts(InteractionContextType.Guild),
 ];
 
 export default commands;
