@@ -49,6 +49,22 @@ export function isMute(overwrite, botId) {
   );
 }
 
+/**
+ * The bot's other member overwrite: a watch (/bevaka, see watches.js). It
+ * allows nothing and denies nothing, so it changes no one's access — it only
+ * records, in the troop chat, that this leader wants a DM when the troop
+ * writes. Kept beside isMute because together they are the two shapes the bot
+ * owns; every other member overwrite is a human's.
+ */
+export function isWatch(overwrite, botId) {
+  return (
+    overwrite.type === OverwriteType.Member &&
+    overwrite.id !== botId &&
+    overwrite.allow.bitfield === 0n &&
+    overwrite.deny.bitfield === 0n
+  );
+}
+
 /** Map troop number → { chat, forum, channels[] } read off the guild's overwrites. */
 export function troopChannels(guild) {
   const roleToTroop = new Map();
@@ -221,6 +237,8 @@ export class MuteRegistry {
         for (const overwrite of channel.permissionOverwrites.cache.values()) {
           if (isMute(overwrite, me.id)) {
             muted.add(overwrite.id);
+          } else if (isWatch(overwrite, me.id)) {
+            // A leader's /bevaka marker: ours, and nothing to reconcile.
           } else if (overwrite.type === OverwriteType.Member && overwrite.id !== me.id) {
             console.warn(`avd ${entry.troop}: främmande member-overwrite för ${overwrite.id} i ${channel.id} lämnas orörd`);
           }

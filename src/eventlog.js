@@ -72,7 +72,7 @@ export function createEventLog({ send, intervalMs = FLUSH_INTERVAL_MS, now = Dat
 }
 
 /** Markdown-escape a display name so `*`, `_` etc. in it render literally. */
-function escape(text) {
+export function escape(text) {
   return text.replace(/([\\*_~`|>])/g, "\\$1");
 }
 
