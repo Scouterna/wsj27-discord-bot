@@ -19,3 +19,7 @@ data/claims.json
 
 # Claude Code local settings cache literal command strings, which can capture secrets
 .claude/*.local.json
+
+# Working scratch for one piece of work: requirements, a design, a plan. The
+# durable record is the code, the README and the commit messages.
+.agents/specs/
