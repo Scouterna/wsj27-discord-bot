@@ -1,4 +1,4 @@
-import { Client, GatewayIntentBits, ActivityType, MessageFlags } from "discord.js";
+import { Client, GatewayIntentBits, ActivityType, ChannelType, MessageFlags } from "discord.js";
 import dotenv from "dotenv";
 import { ForeignOverwriteError, MuteRegistry, leaderTroops, roleNames } from "./mutes.js";
 import { authorize, durationMs, formatRemaining } from "./tysta.js";
@@ -6,10 +6,12 @@ import { reopen, shouldReopen, sweep, troopChatIds } from "./threads.js";
 import { createEventLog, who } from "./eventlog.js";
 import { watchReply, watchableTroops } from "./bevaka.js";
 import { WatchRegistry } from "./watches.js";
+import { Registry, serveMetrics } from "./metrics.js";
+import { ALL, ActivityTracker, TroopLookup, WINDOWS, channelArea, countsAsActivity } from "./engagement.js";
 
 dotenv.config();
 
-const { DISCORD_TOKEN, LOG_CHANNEL_ID } = process.env;
+const { DISCORD_TOKEN, LOG_CHANNEL_ID, METRICS_PORT } = process.env;
 
 if (!DISCORD_TOKEN) {
   console.error("Missing DISCORD_TOKEN in environment variables");
@@ -31,8 +33,73 @@ const eventLog = createEventLog({
       }
     : null,
 });
+// Prometheus metrics for the Grafana dashboard (wsj27-infra). Counts only —
+// see src/metrics.js on what may become a label. Off unless METRICS_PORT is set.
+const metrics = new Registry();
+const m = {
+  started: metrics.gauge("process_start_time_seconds", "When the process started, unix seconds"),
+  ready: metrics.gauge("wsj27_discord_gateway_ready", "1 while the gateway session is ready"),
+  ping: metrics.gauge("wsj27_discord_gateway_ping_seconds", "Gateway heartbeat round trip"),
+  guildMembers: metrics.gauge("wsj27_discord_guild_members", "Members of the server (Discord's approximate count)"),
+  guildOnline: metrics.gauge("wsj27_discord_guild_members_online", "Members online (Discord's approximate count)"),
+  messages: metrics.counter("wsj27_discord_messages_total", "Messages written by people, per area", ["area"]),
+  troopMessages: metrics.counter("wsj27_discord_troop_messages_total", "Messages written by people in a troop's own channels", ["troop"]),
+  threadsCreated: metrics.counter("wsj27_discord_threads_created_total", "Threads and forum posts created, per area", ["area", "kind"]),
+  active: metrics.gauge("wsj27_discord_active_members", "Unique members who wrote within the window, per area (in memory: low for a week after a restart)", ["area", "window"]),
+  troopActive: metrics.gauge("wsj27_discord_troop_active_members", "Unique members who wrote in a troop's own channels within the window", ["troop", "window"]),
+  commands: metrics.counter("wsj27_discord_commands_total", "Slash commands handled", ["command", "outcome"]),
+  notices: metrics.counter("wsj27_discord_watch_notices_total", "/bevaka DM notices delivered"),
+  reopened: metrics.counter("wsj27_discord_threads_reopened_total", "Patrol threads reopened", ["trigger"]),
+  reopenFailed: metrics.counter("wsj27_discord_thread_reopen_failures_total", "Patrol threads that could not be reopened", ["trigger"]),
+  mutesActive: metrics.gauge("wsj27_discord_mutes_active", "Active /tysta mutes"),
+  watchesActive: metrics.gauge("wsj27_discord_watches_active", "Leaders watching a troop with /bevaka"),
+  rateLimited: metrics.counter("wsj27_discord_rate_limited_total", "Discord REST requests that hit a rate limit", ["global"]),
+};
+m.started.set({}, Math.floor(Date.now() / 1000) - Math.floor(process.uptime()));
+const activity = new ActivityTracker();
+const troops = new TroopLookup();
+
 const mutes = new MuteRegistry(client, eventLog.log);
-const watches = new WatchRegistry(client, eventLog.log);
+const watches = new WatchRegistry(client, eventLog.log, { onNotice: () => m.notices.inc() });
+
+metrics.collect(() => {
+  m.ready.set({}, client.isReady() ? 1 : 0);
+  // -1 until the first heartbeat has come back; no value beats a wrong one.
+  if (client.ws.ping >= 0) m.ping.set({}, client.ws.ping / 1000);
+  m.mutesActive.set({}, mutes.active.size);
+  let watching = 0;
+  for (const guild of client.guilds.cache.values()) watching += watches.count(guild);
+  m.watchesActive.set({}, watching);
+
+  const areaRows = [];
+  const troopRows = [];
+  for (const [window, ms] of WINDOWS) {
+    for (const [group, n] of activity.counts(ms)) {
+      const [kind, value] = group.split(":");
+      if (kind === "area") areaRows.push({ labels: { area: value, window }, value: n });
+      else troopRows.push({ labels: { troop: value, window }, value: n });
+    }
+  }
+  m.active.replace(areaRows);
+  m.troopActive.replace(troopRows);
+});
+
+client.rest.on("rateLimited", (info) => m.rateLimited.inc({ global: String(Boolean(info.global)) }));
+
+/** Member counts are not in the gateway cache without the Guild Members intent; ask the API. */
+async function refreshGuildCounts() {
+  let members = 0;
+  let online = 0;
+  for (const guild of client.guilds.cache.values()) {
+    const fresh = await client.guilds.fetch({ guild: guild.id, withCounts: true, force: true });
+    members += fresh.approximateMemberCount ?? 0;
+    online += fresh.approximatePresenceCount ?? 0;
+  }
+  m.guildMembers.set({}, members);
+  m.guildOnline.set({}, online);
+}
+
+if (METRICS_PORT) serveMetrics(metrics, Number(METRICS_PORT));
 
 client.once("clientReady", async () => {
   console.log(`✅ ${client.user.tag} is online and ready!`);
@@ -54,6 +121,8 @@ client.once("clientReady", async () => {
     }
     try {
       const { reopened, failed } = await sweep(guild, eventLog.log);
+      m.reopened.inc({ trigger: "startup" }, reopened);
+      m.reopenFailed.inc({ trigger: "startup" }, failed);
       console.log(`🧵 Öppnade ${reopened} arkiverade patrulltrådar i ${guild.id}, ${failed} misslyckades`);
       summary.push(`${reopened} patrulltrådar öppnade igen`);
       if (failed > 0) summary.push(`⚠️ ${failed} patrulltrådar gick inte att öppna`);
@@ -66,6 +135,10 @@ client.once("clientReady", async () => {
     summary.push(`${watches.count(guild)} bevakningar`);
     eventLog.log(`🟢 WSJ27-boten startade: ${summary.join(", ")}`);
   }
+
+  const countGuild = () => refreshGuildCounts().catch((error) => console.error("Kunde inte läsa medlemsantalet:", error));
+  countGuild();
+  setInterval(countGuild, 5 * 60 * 1000).unref();
 });
 
 // Discord archives a thread after a week without messages; patrol threads
@@ -76,9 +149,11 @@ client.on("threadUpdate", async (_before, thread) => {
   const troop = chats.get(thread.parentId);
   try {
     await reopen(thread);
+    m.reopened.inc({ trigger: "event" });
     eventLog.log(`🧵 avd ${troop}: patrulltråden <#${thread.id}> arkiverades av Discord och öppnades igen`);
   } catch (error) {
     console.error(`Kunde inte öppna patrulltråd ${thread.id}:`, error);
+    m.reopenFailed.inc({ trigger: "event" });
     eventLog.log(`⚠️ avd ${troop}: kunde inte öppna patrulltråden <#${thread.id}> igen (${error.code ?? error.message})`);
   }
 });
@@ -90,6 +165,31 @@ client.on("messageCreate", (message) => {
   } catch (error) {
     console.error(`Kunde inte hantera meddelande ${message.id} för bevakning:`, error);
   }
+  try {
+    countMessage(message);
+  } catch (error) {
+    console.error(`Kunde inte räkna meddelande ${message.id}:`, error);
+  }
+});
+
+/** Engagement counts: where people write, never what or who. See src/engagement.js. */
+function countMessage(message) {
+  if (!countsAsActivity(message)) return;
+  const area = channelArea(message.channel);
+  m.messages.inc({ area });
+  const groups = [`area:${ALL}`, `area:${area}`];
+  const troop = troops.troopOf(message.guild, message.channel);
+  if (troop) {
+    m.troopMessages.inc({ troop });
+    groups.push(`troop:${troop}`);
+  }
+  activity.record(message.author.id, groups);
+}
+
+client.on("threadCreate", (thread, newlyCreated) => {
+  if (!newlyCreated) return;
+  const kind = thread.parent?.type === ChannelType.GuildForum ? "forum_post" : "thread";
+  m.threadsCreated.inc({ area: channelArea(thread), kind });
 });
 
 const ephemeral = (content) => ({ content, flags: MessageFlags.Ephemeral });
@@ -221,7 +321,9 @@ client.on("interactionCreate", async (interaction) => {
 
   try {
     await handler(interaction);
+    m.commands.inc({ command: interaction.commandName, outcome: "ok" });
   } catch (error) {
+    m.commands.inc({ command: interaction.commandName, outcome: "error" });
     console.error(`/${interaction.commandName} failed:`, error);
     let text = "Något gick fel. Försök igen, eller säg till CMT.";
     if (error instanceof ForeignOverwriteError) {
