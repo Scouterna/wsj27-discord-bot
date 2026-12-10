@@ -1,13 +1,21 @@
 import { Client, GatewayIntentBits, ActivityType, ChannelType, MessageFlags } from "discord.js";
 import dotenv from "dotenv";
-import { ForeignOverwriteError, MuteRegistry, leaderTroops, roleNames } from "./mutes.js";
+import { ForeignOverwriteError, MuteRegistry, leaderTroops, roleNames, troopChannels } from "./mutes.js";
 import { authorize, durationMs, formatRemaining } from "./tysta.js";
 import { reopen, shouldReopen, sweep, troopChatIds } from "./threads.js";
 import { createEventLog, who } from "./eventlog.js";
 import { watchReply, watchableTroops } from "./bevaka.js";
 import { WatchRegistry } from "./watches.js";
 import { Registry, serveMetrics } from "./metrics.js";
-import { ALL, ActivityTracker, TroopLookup, WINDOWS, channelArea, countsAsActivity } from "./engagement.js";
+import {
+  ALL,
+  AREA_LABELS,
+  ActivityTracker,
+  TroopLookup,
+  activityRows,
+  channelArea,
+  countsAsActivity,
+} from "./engagement.js";
 
 dotenv.config();
 
@@ -77,8 +85,23 @@ const m = {
   ]),
 };
 m.started.set({}, Math.floor(Date.now() / 1000) - Math.floor(process.uptime()));
+// Every series that is known up front starts at zero. A counter that has never
+// been incremented has no series at all, and the dashboard shows "No data" for
+// a quiet hour instead of 0. Commands are added below, after the handlers.
+for (const area of AREA_LABELS) {
+  m.messages.inc({ area }, 0);
+  for (const kind of ["thread", "forum_post"]) m.threadsCreated.inc({ area, kind }, 0);
+}
+m.notices.inc({}, 0);
+for (const trigger of ["event", "startup"]) {
+  m.reopened.inc({ trigger }, 0);
+  m.reopenFailed.inc({ trigger }, 0);
+}
+for (const global of ["true", "false"]) m.rateLimited.inc({ global }, 0);
 const activity = new ActivityTracker();
 const troops = new TroopLookup();
+/** Troop numbers found at startup, so every troop reports 0 rather than nothing. */
+let knownTroops = [];
 
 const mutes = new MuteRegistry(client, eventLog.log);
 const watches = new WatchRegistry(client, eventLog.log, { onNotice: () => m.notices.inc() });
@@ -92,15 +115,7 @@ metrics.collect(() => {
   for (const guild of client.guilds.cache.values()) watching += watches.count(guild);
   m.watchesActive.set({}, watching);
 
-  const areaRows = [];
-  const troopRows = [];
-  for (const [window, ms] of WINDOWS) {
-    for (const [group, n] of activity.counts(ms)) {
-      const [kind, value] = group.split(":");
-      if (kind === "area") areaRows.push({ labels: { area: value, window }, value: n });
-      else troopRows.push({ labels: { troop: value, window }, value: n });
-    }
-  }
+  const { areaRows, troopRows } = activityRows(activity, knownTroops);
   m.active.replace(areaRows);
   m.troopActive.replace(troopRows);
 });
@@ -132,6 +147,12 @@ client.once("clientReady", async () => {
   });
 
   for (const guild of client.guilds.cache.values()) {
+    try {
+      knownTroops = [...new Set([...knownTroops, ...troopChannels(guild).keys()])];
+      for (const troop of knownTroops) m.troopMessages.inc({ troop }, 0);
+    } catch (error) {
+      console.error(`Kunde inte läsa avdelningskanalerna i ${guild.id}:`, error);
+    }
     const summary = [];
     try {
       const { kept, lifted } = await mutes.reconcile(guild);
@@ -338,6 +359,9 @@ const handlers = {
   bevaka: handleBevaka,
   "sluta-bevaka": handleSlutaBevaka,
 };
+for (const command of Object.keys(handlers)) {
+  for (const outcome of ["ok", "error"]) m.commands.inc({ command, outcome }, 0);
+}
 
 client.on("interactionCreate", async (interaction) => {
   if (!interaction.isChatInputCommand()) return;

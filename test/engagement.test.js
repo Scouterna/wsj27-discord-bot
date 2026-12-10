@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ActivityTracker, TroopLookup, areaOf, channelArea, countsAsActivity } from "../src/engagement.js";
+import {
+  AREA_LABELS,
+  ActivityTracker,
+  TroopLookup,
+  activityRows,
+  areaOf,
+  channelArea,
+  countsAsActivity,
+} from "../src/engagement.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -76,4 +84,27 @@ test("the troop lookup follows threads to their chat and is cached for its ttl",
   now = 2000;
   lookup.troopOf(guild, chat);
   assert.equal(reads, 2);
+});
+
+test("every area and every known troop reports 0 before anyone writes — no missing series", () => {
+  const t = new ActivityTracker({ now: () => 0 });
+  const { areaRows, troopRows } = activityRows(t, ["01", "02"]);
+  assert.equal(areaRows.length, 2 * (1 + AREA_LABELS.length));
+  assert.ok(areaRows.every((r) => r.value === 0));
+  assert.deepEqual(
+    troopRows.map((r) => `${r.labels.troop}/${r.labels.window}=${r.value}`),
+    ["01/1d=0", "02/1d=0", "01/7d=0", "02/7d=0"],
+  );
+});
+
+test("activity fills the rows, and a troop outside the known list still appears", () => {
+  const t = new ActivityTracker({ now: () => 0 });
+  t.record("u1", ["area:alla", "area:ist", "troop:09"]);
+  const { areaRows, troopRows } = activityRows(t, ["01"]);
+  const area = (a, w) => areaRows.find((r) => r.labels.area === a && r.labels.window === w).value;
+  assert.equal(area("alla", "1d"), 1);
+  assert.equal(area("ist", "7d"), 1);
+  assert.equal(area("cmt", "7d"), 0);
+  assert.equal(troopRows.find((r) => r.labels.troop === "09" && r.labels.window === "7d").value, 1);
+  assert.equal(troopRows.find((r) => r.labels.troop === "01" && r.labels.window === "7d").value, 0);
 });

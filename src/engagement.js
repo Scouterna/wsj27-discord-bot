@@ -26,6 +26,12 @@ const AREAS = [
   [/^välkommen/i, "valkommen"],
 ];
 
+/**
+ * Every area label areaOf can return. The counters are created at zero for
+ * each, so a quiet area reads 0 on the dashboard rather than "No data".
+ */
+export const AREA_LABELS = [...AREAS.map(([, area]) => area), "ovrigt", "utan_kategori"];
+
 export function areaOf(categoryName) {
   if (!categoryName) return "utan_kategori";
   for (const [pattern, area] of AREAS) if (pattern.test(categoryName)) return area;
@@ -127,3 +133,26 @@ export const WINDOWS = [
   ["1d", DAY_MS],
   ["7d", 7 * DAY_MS],
 ];
+
+/**
+ * Gauge rows for the active-member metrics. Every area, and `alla`, gets a row
+ * in every window even when nobody has written there: zero is an answer, a
+ * missing series is not. The same for every troop in `knownTroops`, plus any
+ * troop someone has written in.
+ */
+export function activityRows(tracker, knownTroops = []) {
+  const areaRows = [];
+  const troopRows = [];
+  for (const [window, ms] of WINDOWS) {
+    const counts = tracker.counts(ms);
+    for (const area of [ALL, ...AREA_LABELS]) {
+      areaRows.push({ labels: { area, window }, value: counts.get(`area:${area}`) ?? 0 });
+    }
+    const troops = new Set(knownTroops);
+    for (const group of counts.keys()) if (group.startsWith("troop:")) troops.add(group.slice("troop:".length));
+    for (const troop of troops) {
+      troopRows.push({ labels: { troop, window }, value: counts.get(`troop:${troop}`) ?? 0 });
+    }
+  }
+  return { areaRows, troopRows };
+}
