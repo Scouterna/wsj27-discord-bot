@@ -33,13 +33,7 @@ export function troopsFromRoles(roleNames, ...kinds) {
  * administrator (Moderator, Discord Admin) can act in any troop, but still only
  * against participants — leaders and CMT are moderated by people, not by this.
  */
-export function authorize({
-  invokerRoles,
-  targetRoles,
-  invokerIsAdmin = false,
-  targetIsBot = false,
-  isSelf = false,
-}) {
+export function authorize({ invokerRoles, targetRoles, invokerIsAdmin = false, targetIsBot = false, isSelf = false }) {
   if (targetIsBot) return { ok: false, reason: "Bottar kan inte tystas." };
   if (isSelf) return { ok: false, reason: "Du kan inte tysta dig själv." };
 

@@ -20,7 +20,13 @@ env:
   IMAGE: ghcr.io/scouterna/wsj27-discord-bot
 
 jobs:
+  # The same tests a pull request runs; no image is built from a commit that
+  # fails them.
+  test:
+    uses: ./.github/workflows/tests.yml
+
   publish:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read

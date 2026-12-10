@@ -87,7 +87,10 @@ test("durations are known choices, capped at a week", () => {
   assert.equal(durationMs("7d"), 7 * 24 * 60 * 60 * 1000);
   assert.equal(durationMs("30d"), undefined);
   assert.ok(DURATIONS.every((d) => d.ms <= 7 * 24 * 60 * 60 * 1000));
-  assert.ok(DURATIONS.every((d) => d.ms < 2 ** 31), "setTimeout cannot hold longer delays");
+  assert.ok(
+    DURATIONS.every((d) => d.ms < 2 ** 31),
+    "setTimeout cannot hold longer delays",
+  );
 });
 
 test("muteMessage round-trips through parseMuteMessage", () => {

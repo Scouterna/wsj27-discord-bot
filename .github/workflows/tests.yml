@@ -1,0 +1,55 @@
+name: Tests
+
+# Runs lint, the formatting check and `npm test` on every pull request and every
+# push to a branch other than main. main is covered through publish.yml, which
+# calls this workflow before it builds, so a commit that breaks them never
+# becomes an image.
+
+on:
+  pull_request:
+  push:
+    # Running here as well would double every run on main (see above).
+    branches-ignore: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # The same major as the Dockerfile's base image.
+          node-version: 20
+          cache: npm
+
+      # The Dockerfile's `npm ci` relies on every `resolved` URL pointing at the
+      # public registry; a lockfile regenerated behind an internal mirror builds
+      # nowhere else. Fail here rather than in the image build.
+      - name: Lockfile must resolve from the public registry
+        run: |
+          hosts=$(grep -o '"resolved": "https://[^/"]*' package-lock.json \
+            | sed 's|.*https://||' | sort -u)
+          bad=$(echo "$hosts" | grep -v '^registry\.npmjs\.org$' || true)
+          if [ -n "$bad" ]; then
+            echo "::error::package-lock.json resolves from a non-public registry: $bad"
+            exit 1
+          fi
+          echo "all resolved URLs point at registry.npmjs.org"
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      # Fixed locally with `npm run format`. Markdown is excluded on purpose —
+      # see .prettierignore.
+      - name: Formatting
+        run: npm run format:check
+
+      - name: Unit tests
+        run: npm test

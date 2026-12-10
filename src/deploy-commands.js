@@ -20,36 +20,26 @@ const rest = new REST().setToken(DISCORD_TOKEN);
 
 async function deployCommands() {
   try {
-    console.log(
-      `Started refreshing ${commands.length} application (/) commands.`
-    );
+    console.log(`Started refreshing ${commands.length} application (/) commands.`);
 
     //clean up both guild and global commands first
     await rest.put(Routes.applicationCommands(DISCORD_CLIENT_ID), { body: [] });
     if (DISCORD_GUILD_ID) {
-      await rest.put(
-        Routes.applicationGuildCommands(DISCORD_CLIENT_ID, DISCORD_GUILD_ID),
-        { body: [] }
-      );
+      await rest.put(Routes.applicationGuildCommands(DISCORD_CLIENT_ID, DISCORD_GUILD_ID), { body: [] });
     }
     let data;
     if (DISCORD_GUILD_ID) {
       // Deploy to specific guild (faster for development)
-      data = await rest.put(
-        Routes.applicationGuildCommands(DISCORD_CLIENT_ID, DISCORD_GUILD_ID),
-        { body: commands.map((command) => command.toJSON()) }
-      );
-      console.log(
-        `Successfully reloaded ${data.length} guild application (/) commands.`
-      );
+      data = await rest.put(Routes.applicationGuildCommands(DISCORD_CLIENT_ID, DISCORD_GUILD_ID), {
+        body: commands.map((command) => command.toJSON()),
+      });
+      console.log(`Successfully reloaded ${data.length} guild application (/) commands.`);
     } else {
       // Deploy globally (takes up to 1 hour to update)
       data = await rest.put(Routes.applicationCommands(DISCORD_CLIENT_ID), {
         body: commands.map((command) => command.toJSON()),
       });
-      console.log(
-        `Successfully reloaded ${data.length} global application (/) commands.`
-      );
+      console.log(`Successfully reloaded ${data.length} global application (/) commands.`);
     }
   } catch (error) {
     console.error("Error deploying commands:", error);

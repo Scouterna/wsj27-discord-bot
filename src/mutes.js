@@ -20,14 +20,7 @@
 // the mute is lifted: failing open is the right failure for 14-year-olds.
 
 import { ChannelType, OverwriteType, PermissionFlagsBits, PermissionsBitField } from "discord.js";
-import {
-  MAX_MUTE_MS,
-  MUTE_DENY,
-  liftMessage,
-  muteMessage,
-  parseMuteMessage,
-  troopsFromRoles,
-} from "./tysta.js";
+import { MAX_MUTE_MS, MUTE_DENY, liftMessage, muteMessage, parseMuteMessage, troopsFromRoles } from "./tysta.js";
 import { who } from "./eventlog.js";
 
 const DENY = Object.fromEntries(MUTE_DENY.map((bit) => [bit, false]));
@@ -154,8 +147,8 @@ export class MuteRegistry {
     this.log(
       `🔇 avd ${troop}: ${await who(guild, userId)} tystad till <t:${Math.floor(until.getTime() / 1000)}:f> av ${await who(
         guild,
-        byId
-      )}${reason ? ` — ”${reason}”` : ""}`
+        byId,
+      )}${reason ? ` — ”${reason}”` : ""}`,
     );
     return entry;
   }
@@ -199,7 +192,7 @@ export class MuteRegistry {
     const delay = Math.max(0, until.getTime() - Date.now());
     const timer = setTimeout(() => {
       this.lift(guild, { troop, userId }).catch((error) =>
-        console.error(`Kunde inte häva tystnad i avd ${troop}:`, error)
+        console.error(`Kunde inte häva tystnad i avd ${troop}:`, error),
       );
     }, delay);
     timer.unref?.();
@@ -214,9 +207,7 @@ export class MuteRegistry {
 
   /** Active mutes in the given troops, soonest expiry first. */
   list(troops) {
-    return [...this.active.values()]
-      .filter((m) => troops.includes(m.troop))
-      .sort((a, b) => a.until - b.until);
+    return [...this.active.values()].filter((m) => troops.includes(m.troop)).sort((a, b) => a.until - b.until);
   }
 
   /**
@@ -240,7 +231,9 @@ export class MuteRegistry {
           } else if (isWatch(overwrite, me.id)) {
             // A leader's /bevaka marker: ours, and nothing to reconcile.
           } else if (overwrite.type === OverwriteType.Member && overwrite.id !== me.id) {
-            console.warn(`avd ${entry.troop}: främmande member-overwrite för ${overwrite.id} i ${channel.id} lämnas orörd`);
+            console.warn(
+              `avd ${entry.troop}: främmande member-overwrite för ${overwrite.id} i ${channel.id} lämnas orörd`,
+            );
           }
         }
       }

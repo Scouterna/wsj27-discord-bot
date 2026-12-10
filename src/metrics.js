@@ -56,7 +56,10 @@ class Metric {
   }
 
   render() {
-    const lines = [`# HELP ${this.name} ${this.help.replace(/\\/g, "\\\\").replace(/\n/g, "\\n")}`, `# TYPE ${this.name} ${this.type}`];
+    const lines = [
+      `# HELP ${this.name} ${this.help.replace(/\\/g, "\\\\").replace(/\n/g, "\\n")}`,
+      `# TYPE ${this.name} ${this.type}`,
+    ];
     for (const { values, value } of this.series.values()) {
       lines.push(`${this.name}${formatLabels(this.labelNames, values)} ${formatValue(value)}`);
     }

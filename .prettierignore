@@ -1,0 +1,7 @@
+# Markdown is excluded on purpose: the README is hand-wrapped prose, and
+# Prettier would rewrite emphasis and realign every table for no gain in
+# clarity. Prose formatting is the author's, code formatting is Prettier's.
+*.md
+
+# Generated, and rewritten by npm on every install.
+package-lock.json

@@ -71,7 +71,11 @@ function person(id, roles, { blocked = false } = {}) {
 function setup({ people = [person("leader", ["Ledare-12"])] } = {}) {
   const roles = new Map();
   for (const name of ["Deltagare-12", "Ledare-12"]) roles.set(`role-${name}`, { id: `role-${name}`, name });
-  const chat = fakeChannel({ id: "chat-12", type: ChannelType.GuildText, roleIds: ["role-Deltagare-12", "role-Ledare-12"] });
+  const chat = fakeChannel({
+    id: "chat-12",
+    type: ChannelType.GuildText,
+    roleIds: ["role-Deltagare-12", "role-Ledare-12"],
+  });
   const forum = fakeChannel({ id: "forum-12", type: ChannelType.GuildForum, roleIds: ["role-Deltagare-12"] });
   const internal = fakeChannel({ id: "internt-12", type: ChannelType.GuildText, roleIds: ["role-Ledare-12"] });
   const members = new Map(people.map((p) => [p.id, p]));
@@ -104,7 +108,11 @@ function setup({ people = [person("leader", ["Ledare-12"])] } = {}) {
 }
 
 let messageId = 0;
-function message(guild, channel, { authorId = "kid", bot = false, system = false, everyone = false, users = [], roles = [] } = {}) {
+function message(
+  guild,
+  channel,
+  { authorId = "kid", bot = false, system = false, everyone = false, users = [], roles = [] } = {},
+) {
   messageId += 1;
   return {
     id: `m${messageId}`,
@@ -208,7 +216,10 @@ test("a message in the chat reaches the watcher at once, the rest of the window 
   registry.handleMessage(message(guild, chat));
   await settle();
   assert.equal(leader.dms.length, 1);
-  assert.match(leader.dms[0], /^🔔 \*\*Namn-kid\*\* skrev i <#chat-12>: https:\/\/discord\.com\/channels\/guild\/chat-12\/m\d+$/);
+  assert.match(
+    leader.dms[0],
+    /^🔔 \*\*Namn-kid\*\* skrev i <#chat-12>: https:\/\/discord\.com\/channels\/guild\/chat-12\/m\d+$/,
+  );
 
   registry.handleMessage(message(guild, chat));
   registry.handleMessage(message(guild, chat));

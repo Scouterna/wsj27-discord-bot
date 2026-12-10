@@ -79,11 +79,15 @@ export async function sweep(guild, log = () => {}) {
         try {
           await reopen(thread);
           reopened += 1;
-          log(`🧵 avd ${chatIds.get(chatId)}: patrulltråden <#${thread.id}> öppnades igen (arkiverades medan boten var nere)`);
+          log(
+            `🧵 avd ${chatIds.get(chatId)}: patrulltråden <#${thread.id}> öppnades igen (arkiverades medan boten var nere)`,
+          );
         } catch (error) {
           failed += 1;
           console.error(`Kunde inte öppna tråd ${thread.id} i ${chat.name}:`, error);
-          log(`⚠️ avd ${chatIds.get(chatId)}: kunde inte öppna patrulltråden <#${thread.id}> igen vid start (${error.code ?? error.message})`);
+          log(
+            `⚠️ avd ${chatIds.get(chatId)}: kunde inte öppna patrulltråden <#${thread.id}> igen vid start (${error.code ?? error.message})`,
+          );
         }
       }
       if (!page.hasMore || page.threads.size === 0) break;

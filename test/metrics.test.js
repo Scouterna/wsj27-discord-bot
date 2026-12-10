@@ -10,7 +10,9 @@ test("a counter renders HELP, TYPE and one line per label set", () => {
   c.inc({ area: "cmt" });
   assert.equal(
     r.render(),
-    ["# HELP x_total Things", "# TYPE x_total counter", 'x_total{area="ist"} 3', 'x_total{area="cmt"} 1', ""].join("\n")
+    ["# HELP x_total Things", "# TYPE x_total counter", 'x_total{area="ist"} 3', 'x_total{area="cmt"} 1', ""].join(
+      "\n",
+    ),
   );
 });
 

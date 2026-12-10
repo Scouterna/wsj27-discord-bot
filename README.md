@@ -277,6 +277,14 @@ This repository builds the image and nothing else.
 pushes `ghcr.io/scouterna/wsj27-discord-bot:<sha7>` — the short commit SHA,
 never `latest`. There are no Kubernetes manifests here any more.
 
+[tests.yml](.github/workflows/tests.yml) runs ESLint (`npm run lint`), the
+Prettier check (`npm run format:check`) and `npm test` on every pull request
+and every push to another branch, and `publish.yml` runs it first: a commit
+that fails them never becomes an image. Fix formatting with `npm run format`;
+Markdown is left alone on purpose (`.prettierignore`). It also fails if
+`package-lock.json` resolves from anything but the public npm registry, since
+the image build depends on that.
+
 The bot is deployed from [Scouterna/wsj27-infra](https://github.com/Scouterna/wsj27-infra):
 [`k8s/prod/discord-wsj27-bot.yaml`](https://github.com/Scouterna/wsj27-infra/blob/main/k8s/prod/discord-wsj27-bot.yaml),
 applied by ArgoCD to namespace `proj-wsj27-prod` on Scouterna's
