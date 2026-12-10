@@ -164,6 +164,7 @@ managed in wsj27-infra `discord/permissions.tf` (`troop_chat_wsj27_bot`,
 | `#NN-djur-chat` | View Channel, Read Message History, Send Messages, Manage Permissions, Manage Threads |
 | `#NN-djur-ledarinfo` | View Channel, Manage Permissions |
 | `#server-logg` | View Channel, Send Messages |
+| IST, leader and CMT channels (`wsj27_bot_view`) | View Channel — for the engagement metrics only |
 
 Manage Permissions *as a channel overwrite* is what lets the bot deny bits it
 does not hold itself — Discord otherwise only allows a bot to allow/deny
@@ -224,8 +225,9 @@ series at all, and Grafana shows a quiet hour as "No data" instead of 0.
 
 **The bot only counts what it can see.** Discord sends a message event only for
 channels the bot may view, and the bot has no role: it sees the channels where
-wsj27-infra gives it an overwrite — the troop channels and `#server-logg`. The
-other areas read 0 until the bot is allowed to view them.
+wsj27-infra gives it an overwrite: the troop channels, `#server-logg`, and View
+Channel alone in the IST, leader and CMT channels (`wsj27_bot_view` in
+`discord/permissions.tf`). A channel outside those lists reads as nothing.
 
 **Active members are counted in memory.** The bot keeps who wrote when for at
 most seven days, to count unique writers, and exports only the count. A restart
