@@ -35,9 +35,11 @@ const dm = (content) => ({ content, allowedMentions: { parse: [] } });
 
 export class WatchRegistry {
   /** `log(line)` writes to #server-logg (see eventlog.js); a no-op by default. */
-  constructor(client, log = () => {}, { windowMs, setTimer, clearTimer } = {}) {
+  constructor(client, log = () => {}, { windowMs, setTimer, clearTimer, onNotice = () => {} } = {}) {
     this.client = client;
     this.log = log;
+    /** Called once per DM notice delivered; counted in metrics. */
+    this.onNotice = onNotice;
     this.throttle = new Throttle({
       windowMs,
       setTimer,
@@ -194,6 +196,7 @@ export class WatchRegistry {
 
     try {
       await member.send(dm(watchNotice({ troop, items: visible })));
+      this.onNotice();
     } catch (error) {
       if (error?.code !== CANNOT_DM) throw error;
       await this.unwatch(guild, { troop, userId, cause: "tar inte emot DM från boten" });
