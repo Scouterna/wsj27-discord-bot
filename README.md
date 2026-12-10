@@ -183,6 +183,46 @@ Discord send the bot a channel's message events, and Manage Permissions writes
 the marker. What it does need is the **Guild Messages** gateway intent, which
 is not a privileged one: nothing to switch on in the Developer Portal.
 
+## Metrics — `/metrics` for Grafana
+
+With `METRICS_PORT` set, the bot serves Prometheus metrics on that port at
+`GET /metrics` (`src/metrics.js`, written by hand: counters and gauges are all it
+needs, and a dependency would be one more thing to patch). wsj27-infra sets
+`METRICS_PORT=9464`, scrapes it with a ServiceMonitor and draws it in the
+"WSJ27 Discord-botar" Grafana dashboard. It is a port of its own, not routed by
+any Ingress; unset, no port is opened.
+
+| Metric | What |
+|--------|------|
+| `wsj27_discord_gateway_ready`, `wsj27_discord_gateway_ping_seconds` | Is the gateway session up, and the heartbeat round trip |
+| `wsj27_discord_guild_members`, `…_guild_members_online` | Discord's approximate member and online counts, fetched every 5 min — without the privileged Guild Members intent the gateway cache cannot count members |
+| `wsj27_discord_messages_total{area}` | Messages written by people, per area |
+| `wsj27_discord_troop_messages_total{troop}` | The same, in a troop's own channels (`troopChannels`, as for `/tysta`) |
+| `wsj27_discord_active_members{area,window}` | Unique members who wrote within `1d` / `7d`; `area="alla"` is everyone |
+| `wsj27_discord_troop_active_members{troop,window}` | The same, per troop |
+| `wsj27_discord_threads_created_total{area,kind}` | New threads and forum posts |
+| `wsj27_discord_commands_total{command,outcome}` | Slash commands handled, `ok` or `error` |
+| `wsj27_discord_watch_notices_total`, `…_watches_active`, `…_mutes_active` | What `/bevaka` and `/tysta` are doing |
+| `wsj27_discord_threads_reopened_total{trigger}`, `…_thread_reopen_failures_total{trigger}` | Patrol threads kept open, `event` or `startup` |
+| `wsj27_discord_rate_limited_total{global}` | REST requests that hit a Discord rate limit |
+
+**Counts only, never people.** The cluster's Grafana is readable by all of
+Scouterna whatever the namespace, so no label may carry a user id, a name or
+message text. The labels are areas, troop numbers, command names and outcomes.
+
+**The area is read off the channel's category name** (`areaOf` in
+`src/engagement.js`): `Avdelning…` → `avdelningar`, `IST…` → `ist`, `Ledar…` →
+`ledare`, `CMT`, `Välkommen` → `valkommen`, anything else `ovrigt`. The
+categories are named in wsj27-infra `discord/channels_*.tf`; rename one there
+without updating `AREAS` and its messages move to `ovrigt`. A thread or forum
+post counts towards its parent channel. Bots, webhooks and system messages are
+not counted.
+
+**Active members are counted in memory.** The bot keeps who wrote when for at
+most seven days, to count unique writers, and exports only the count. A restart
+starts the windows from zero, so for a week after one the `7d` figure is too
+low. Storing ids to avoid that would contradict *Storage — none* below.
+
 ## Project structure
 
 ```
@@ -195,6 +235,8 @@ src/
 ├── watches.js            Discord side: the watch marker, messages in, DMs out
 ├── threads.js            Keep patrol threads (private threads in troop chats) unarchived
 ├── eventlog.js           Buffered lines to #server-logg (LOG_CHANNEL_ID)
+├── metrics.js            Prometheus text format and the /metrics server (METRICS_PORT)
+├── engagement.js         Pure logic: message area, troop lookup, unique active members
 └── commands/
     └── index.js          Slash command definitions
 test/                     node --test; `npm test`
@@ -206,7 +248,7 @@ test/                     node --test; `npm test`
 
 ```bash
 cp .env.example .env
-# Fill in DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_GUILD_ID; LOG_CHANNEL_ID is optional
+# Fill in DISCORD_TOKEN, DISCORD_CLIENT_ID, DISCORD_GUILD_ID; LOG_CHANNEL_ID and METRICS_PORT are optional
 ```
 
 ### 2. Deploy slash commands (once)
@@ -271,7 +313,8 @@ actually a member of the guild.
 The bot holds no state of its own, mounts no volume and reads no files beyond
 its own source. The one thing it needs to remember — when each mute ends — it
 writes into Discord itself, as the notice in the troop chat (see *How `/tysta`
-works*), and reads back on startup. Restarting it loses nothing, and a mute
+works*), and reads back on startup. Restarting it loses nothing but the
+in-memory activity counts behind the metrics (see *Metrics*), and a mute
 survives a restart as long as its notice does. Who is watching a troop
 (`/bevaka`) is in Discord too, as an empty member overwrite in the troop chat.
 
