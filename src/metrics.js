@@ -11,7 +11,8 @@
 
 import http from "node:http";
 
-const NAME = /^[a-zA-Z_:][a-zA-Z0-9_:]*$/;
+// Prometheus' metric name grammar: [a-zA-Z_:][a-zA-Z0-9_:]*.
+const NAME = /^[a-z_:][\w:]*$/i;
 
 /** Label values may hold any text; these three characters must be escaped. */
 export function escapeLabelValue(value) {
