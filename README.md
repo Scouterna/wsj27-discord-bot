@@ -5,18 +5,9 @@ participant in the troop's own channels for a while (`/tysta`), sends a leader
 a DM when their troop writes (`/bevaka`), keeps the patrols' private threads
 from being archived, and confirms it is running (`/ping`).
 
-The bot was written to let troops claim unique names from a fixed list —
-`/take`, `/return`, `/list`, backed by a `claims.json` on an Azure Files share.
-That feature was removed on 2026-08-17 because it is not going to be used. It
-had also never worked: troop detection matched roles against
-`/^Avd (\d{1,2}) .*$/`, and the WSJ27 guild has no such role — its troop roles
-are `Deltagare-01` and `Ledare-01`, created by Terraform in
-[Scouterna/wsj27-infra](https://github.com/Scouterna/wsj27-infra)
-(`discord/roles.tf`). Checked against all 218 roles at the time, which also
-included a per-troop `Avdelningssupport-Avd-01` (removed 2026-10-13): zero
-matches. The bot was
-in no guild at all until 2026-08-16, so the commands had never been reachable to
-fail. `git log` has the code if any of it is wanted back.
+Why it is built the way it is – state kept in Discord, mutes as overwrites, a
+watch as a DM – is recorded in [decisions/](decisions/README.md). An earlier
+name-claiming feature was removed on 2026-08-17; `git log` has it.
 
 ## Commands
 
@@ -30,6 +21,10 @@ fail. `git log` has the code if any of it is wanted back.
 | `/sluta-bevaka` | anyone who is watching | Turns the DMs off again |
 
 ### How `/tysta` works
+
+Decided in [ADR 004](decisions/004-mute-with-member-overwrites-in-the-troops-channels.md),
+[ADR 005](decisions/005-find-a-troops-channels-by-their-overwrites.md) and
+[ADR 006](decisions/006-lift-a-mute-whose-notice-is-gone.md).
 
 Discord's own timeout ("Timeout Members") is guild-wide and cannot be scoped to
 a channel, so a leader holding it could silence any participant everywhere. The
@@ -71,6 +66,8 @@ overwrite when the time is up. Reading is untouched.
 
 ### How `/bevaka` works
 
+Decided in [ADR 007](decisions/007-tell-a-leader-by-dm-and-never-what-was-written.md).
+
 Past 2 500 members Discord stops sending **mobile push** for a channel set to
 "All messages"; only mentions still push
 ([server caps](https://support.discord.com/hc/en-us/articles/33694251638295-Discord-Account-Caps-Server-Caps-and-More)).
@@ -110,6 +107,8 @@ always pushes, so a leader who wants to hear the troop asks the bot for one.
   which setting to change.
 
 ## Patrol threads stay open
+
+Decided in [ADR 008](decisions/008-keep-patrol-threads-open.md).
 
 Patrols have no channels of their own — four per troop would break Discord's
 500-channel and 250-role caps — so each patrol talks in a private thread in
@@ -340,12 +339,10 @@ in-memory activity counts behind the metrics (see *Metrics*), and a mute
 survives a restart as long as its notice does. Who is watching a troop
 (`/bevaka`) is in Discord too, as an empty member overwrite in the troop chat.
 
-It used to mount an Azure Files share at `/persistent` for `claims.json`. The
-share, its storage account `stdiscordwsj27botprodsec`, the resource group around
-them and the `wsj27-bot-storage` Secret were all deleted on 2026-08-17 together
-with the feature that used them. The share had never held a byte — the bot never
-successfully served a request. **This repository has no Azure dependency of any
-kind now**: it builds to GHCR, and runs wherever wsj27-infra deploys it.
+This repository has no Azure dependency of any kind: it builds to GHCR, and runs
+wherever wsj27-infra deploys it
+([ADR 002](decisions/002-publish-images-and-deploy-from-wsj27-infra.md),
+[ADR 003](decisions/003-keep-the-state-in-discord.md)).
 
 ## Troubleshooting
 

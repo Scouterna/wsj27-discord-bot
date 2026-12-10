@@ -36,6 +36,12 @@ live in [Scouterna/wsj27-infra](https://github.com/Scouterna/wsj27-infra).
 | Where a piece of code goes                      | README, [Project structure](README.md#project-structure)                  |
 | How it is built, released and run               | README, [Deployment](README.md#deployment), then wsj27-infra              |
 | How the role and channel names are made         | wsj27-infra, `discord/` (Terraform)                                       |
+| Why it is built the way it is                   | [decisions/](decisions/README.md), one record per decision                |
+
+Never change what an accepted decision record decided without a new record
+that supersedes it ([ADR 001](decisions/001-record-design-decisions.md)). A
+choice that is expensive to reverse, or that someone will propose again, gets a
+record of its own.
 
 Where the README and the code disagree, the code is what exists, and the
 README is wrong until it is fixed in the same change.
@@ -157,8 +163,10 @@ title and a sentence. The description can be short because the commits are not.
 
 ## Where agent material lives
 
-`CLAUDE.md` is a relative symlink to this file, so every harness reads the same
-rules. Working scratch for one piece of work – requirements, a design, a plan –
+`CLAUDE.md` holds only `@AGENTS.md`, which Claude Code reads as an import, so
+every harness reads the same rules. It is not a symlink, because a checkout
+with `core.symlinks` off – any clone made on Windows – writes a symlink as a
+file holding its target's name, and Claude Code then loads no rules at all. Working scratch for one piece of work – requirements, a design, a plan –
 goes in `.agents/specs/<branch>/`, where `<branch>` is the branch name with `/`
 replaced by `-`. It is gitignored: the durable record is the code, the README
 and the commit messages.
