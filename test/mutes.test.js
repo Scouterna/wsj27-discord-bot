@@ -33,7 +33,7 @@ function fakeChannel({ id, type, roleIds, memberIds = [], foreign = [] }) {
       memberId,
       i % 2 === 0
         ? { ...muteOverwrite(memberId), allow: { bitfield: 2048n } }
-        : { ...muteOverwrite(memberId), deny: { bitfield: PermissionFlagsBits.SendMessages } }
+        : { ...muteOverwrite(memberId), deny: { bitfield: PermissionFlagsBits.SendMessages } },
     );
   }
   const channel = {
@@ -113,14 +113,22 @@ test("troopChannels finds the chat and forum through the participant role, not t
 
 test("troopChannels skips a channel shared by several troops, and one that only denies the role", () => {
   const guild = fakeGuild({ troops: ["12", "13"] });
-  const shared = fakeChannel({ id: "shared", type: ChannelType.GuildText, roleIds: ["role-deltagare-12", "role-deltagare-13"] });
+  const shared = fakeChannel({
+    id: "shared",
+    type: ChannelType.GuildText,
+    roleIds: ["role-deltagare-12", "role-deltagare-13"],
+  });
   const denied = fakeChannel({ id: "denied", type: ChannelType.GuildText, roleIds: ["role-deltagare-12"] });
   denied.permissionOverwrites.cache.get("role-deltagare-12").allow = { bitfield: 0n, has: () => false };
   guild.channels.cache.set("shared", shared);
   guild.channels.cache.set("denied", denied);
 
   const troops = troopChannels(guild);
-  const ids = (t) => troops.get(t).channels.map((c) => c.id).sort();
+  const ids = (t) =>
+    troops
+      .get(t)
+      .channels.map((c) => c.id)
+      .sort();
   assert.deepEqual(ids("12"), ["chat-12", "forum-12"]);
   assert.deepEqual(ids("13"), ["chat-13", "forum-13"]);
 });
@@ -185,7 +193,10 @@ test("reconcile keeps a mute whose notice is still in the future and lifts the r
   const registry = new MuteRegistry(fakeClient);
   await registry.reconcile(guild);
 
-  assert.deepEqual(registry.list(["12"]).map((m) => m.userId), ["1001"]);
+  assert.deepEqual(
+    registry.list(["12"]).map((m) => m.userId),
+    ["1001"],
+  );
   assert.deepEqual(chat.permissionOverwrites.deletes.sort(), ["1002", "1003"]);
   assert.ok(chat.permissionOverwrites.cache.has("1001"));
   assert.ok(chat.permissionOverwrites.cache.has(BOT_ID), "the bot's own overwrite is never touched");
@@ -247,7 +258,7 @@ test("mute refuses, before touching anything, when a human-written overwrite is 
 
   await assert.rejects(
     registry.mute(guild, { troop: "12", userId: "2002", until: new Date(Date.now() + 60_000), byId: "77" }),
-    ForeignOverwriteError
+    ForeignOverwriteError,
   );
   assert.equal(forum.permissionOverwrites.edits.length, 0, "nothing written in the clean channel either");
   assert.equal(chat.permissionOverwrites.edits.length, 0);
@@ -269,7 +280,11 @@ test("reconcile caps a notice's expiry at the longest mute after the notice was 
   const posted = Date.now() - 60_000;
   const absurd = new Date(Date.now() + 365 * 24 * 3_600_000);
   chat.history = [
-    { author: { id: BOT_ID }, createdTimestamp: posted, content: muteMessage({ userId: "1001", until: absurd, byId: "77" }) },
+    {
+      author: { id: BOT_ID },
+      createdTimestamp: posted,
+      content: muteMessage({ userId: "1001", until: absurd, byId: "77" }),
+    },
   ];
   const registry = new MuteRegistry(fakeClient);
   await registry.reconcile(guild);

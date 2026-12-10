@@ -34,9 +34,7 @@ export function watchableTroops(roleNames) {
  */
 export function alreadyNotified({ watcherId, troop, mentionsEveryone, mentionedUserIds, mentionedRoleNames }) {
   return (
-    mentionsEveryone === true ||
-    mentionedUserIds.includes(watcherId) ||
-    mentionedRoleNames.includes(`Ledare-${troop}`)
+    mentionsEveryone === true || mentionedUserIds.includes(watcherId) || mentionedRoleNames.includes(`Ledare-${troop}`)
   );
 }
 

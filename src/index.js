@@ -79,7 +79,9 @@ client.on("threadUpdate", async (_before, thread) => {
     eventLog.log(`🧵 avd ${troop}: patrulltråden <#${thread.id}> arkiverades av Discord och öppnades igen`);
   } catch (error) {
     console.error(`Kunde inte öppna patrulltråd ${thread.id}:`, error);
-    eventLog.log(`⚠️ avd ${troop}: kunde inte öppna patrulltråden <#${thread.id}> igen (${error.code ?? error.message})`);
+    eventLog.log(
+      `⚠️ avd ${troop}: kunde inte öppna patrulltråden <#${thread.id}> igen (${error.code ?? error.message})`,
+    );
   }
 });
 
@@ -102,7 +104,7 @@ async function handlePing(interaction) {
   const since = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m ${seconds}s`;
 
   await interaction.reply(
-    ephemeral(`Jag lever. Uppe i ${since}, ansluten till ${client.guilds.cache.size} server(rar).`)
+    ephemeral(`Jag lever. Uppe i ${since}, ansluten till ${client.guilds.cache.size} server(rar).`),
   );
 }
 
@@ -146,8 +148,8 @@ async function handleTysta(interaction) {
   }
   await interaction.editReply(
     `🔇 ${decision.target} är tystad i avdelning ${done.join(", ")} i ${formatRemaining(until)} (till <t:${Math.floor(
-      until.getTime() / 1000
-    )}:f>). Det står i chatten, och hävs automatiskt.`
+      until.getTime() / 1000,
+    )}:f>). Det står i chatten, och hävs automatiskt.`,
   );
 }
 
@@ -162,7 +164,7 @@ async function handleHav(interaction) {
     if (await mutes.lift(interaction.guild, { troop, userId: decision.target.id, cause })) lifted += 1;
   }
   await interaction.editReply(
-    lifted ? `🔈 ${decision.target} kan skriva igen.` : `${decision.target} var inte tystad.`
+    lifted ? `🔈 ${decision.target} kan skriva igen.` : `${decision.target} var inte tystad.`,
   );
 }
 
@@ -176,7 +178,8 @@ async function handleTystade(interaction) {
     return interaction.reply(ephemeral(`Ingen är tystad i avdelning ${troops.join(", ")} just nu.`));
   }
   const lines = active.map(
-    (m) => `• <@${m.userId}> (avd ${m.troop}) — ${formatRemaining(m.until)} kvar, till <t:${Math.floor(m.until.getTime() / 1000)}:f>`
+    (m) =>
+      `• <@${m.userId}> (avd ${m.troop}) — ${formatRemaining(m.until)} kvar, till <t:${Math.floor(m.until.getTime() / 1000)}:f>`,
   );
   await interaction.reply(ephemeral(lines.join("\n")));
 }
@@ -201,7 +204,7 @@ async function handleSlutaBevaka(interaction) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const troops = await watches.unwatchAll(interaction.guild, interaction.user.id, "avslutad med /sluta-bevaka");
   await interaction.editReply(
-    troops.length ? `🔕 Du bevakar inte längre avdelning ${troops.join(", ")}.` : "Du bevakade ingen avdelning."
+    troops.length ? `🔕 Du bevakar inte längre avdelning ${troops.join(", ")}.` : "Du bevakade ingen avdelning.",
   );
 }
 

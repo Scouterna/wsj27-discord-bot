@@ -18,7 +18,13 @@ test("only the troops a member leads can be watched", () => {
 });
 
 test("a message Discord already pushes is not sent again as a DM", () => {
-  const base = { watcherId: "leader", troop: "12", mentionsEveryone: false, mentionedUserIds: [], mentionedRoleNames: [] };
+  const base = {
+    watcherId: "leader",
+    troop: "12",
+    mentionsEveryone: false,
+    mentionedUserIds: [],
+    mentionedRoleNames: [],
+  };
   assert.equal(alreadyNotified(base), false);
   assert.equal(alreadyNotified({ ...base, mentionsEveryone: true }), true);
   assert.equal(alreadyNotified({ ...base, mentionedUserIds: ["someone", "leader"] }), true);
@@ -35,7 +41,11 @@ test("one message is named: who, where and a link — never what was written", (
 });
 
 test("several messages are counted, and the link goes to the first", () => {
-  const items = [1, 2, 3].map((n) => ({ author: "Kim", channelId: "111", url: `https://discord.com/channels/1/111/${n}` }));
+  const items = [1, 2, 3].map((n) => ({
+    author: "Kim",
+    channelId: "111",
+    url: `https://discord.com/channels/1/111/${n}`,
+  }));
   const text = watchNotice({ troop: "12", items });
   assert.match(text, /^🔔 3 nya meddelanden i avdelning 12 /);
   assert.ok(text.endsWith("https://discord.com/channels/1/111/1"));
@@ -131,7 +141,10 @@ test("each watcher and troop has a window of its own", () => {
   const { t, sent } = throttle();
   t.record("a", 1);
   t.record("b", 1);
-  assert.deepEqual(sent.map((s) => s.key), ["a", "b"]);
+  assert.deepEqual(
+    sent.map((s) => s.key),
+    ["a", "b"],
+  );
 });
 
 test("drop forgets what was held and stops the timer", () => {

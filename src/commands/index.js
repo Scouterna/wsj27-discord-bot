@@ -11,26 +11,24 @@ import { DURATIONS } from "../tysta.js";
 // server (@everyone is 0 and no participant overwrite grants it), so the bot's
 // own check is the real gate.
 export const commands = [
-  new SlashCommandBuilder()
-    .setName("ping")
-    .setDescription("Kontrollera att boten lever"),
+  new SlashCommandBuilder().setName("ping").setDescription("Kontrollera att boten lever"),
 
   new SlashCommandBuilder()
     .setName("tysta")
     .setDescription("Tysta en deltagare i avdelningens kanaler under en tid")
     .setContexts(InteractionContextType.Guild)
     .addUserOption((option) =>
-      option.setName("deltagare").setDescription("Deltagaren som ska tystas").setRequired(true)
+      option.setName("deltagare").setDescription("Deltagaren som ska tystas").setRequired(true),
     )
     .addStringOption((option) =>
       option
         .setName("tid")
         .setDescription("Hur länge")
         .setRequired(true)
-        .addChoices(...DURATIONS.map((d) => ({ name: d.label, value: d.value })))
+        .addChoices(...DURATIONS.map((d) => ({ name: d.label, value: d.value }))),
     )
     .addStringOption((option) =>
-      option.setName("anledning").setDescription("Visas i chatten tillsammans med tystningen").setMaxLength(200)
+      option.setName("anledning").setDescription("Visas i chatten tillsammans med tystningen").setMaxLength(200),
     ),
 
   new SlashCommandBuilder()
@@ -38,7 +36,7 @@ export const commands = [
     .setDescription("Låt en tystad deltagare skriva igen")
     .setContexts(InteractionContextType.Guild)
     .addUserOption((option) =>
-      option.setName("deltagare").setDescription("Deltagaren som ska få skriva igen").setRequired(true)
+      option.setName("deltagare").setDescription("Deltagaren som ska få skriva igen").setRequired(true),
     ),
 
   new SlashCommandBuilder()

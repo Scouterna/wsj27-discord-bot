@@ -84,7 +84,7 @@ export class WatchRegistry {
     await entry.chat.permissionOverwrites.create(
       user.id,
       {},
-      { type: OverwriteType.Member, reason: "bevakning påslagen med /bevaka" }
+      { type: OverwriteType.Member, reason: "bevakning påslagen med /bevaka" },
     );
     try {
       await user.send(dm(watchConfirmation({ troop })));
