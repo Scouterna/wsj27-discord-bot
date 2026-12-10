@@ -1,8 +1,11 @@
 # Weekly update pull requests, so the bot does not fall behind its sibling
 # Scouterna/discord-scoutid-linked-role between the times someone looks.
 #
-# A release must be three days old before it is proposed, so a compromised or
-# broken publish has time to be noticed and pulled before it reaches a PR.
+# A release must be 14 days old before it is proposed. That gives a
+# compromised or broken publish time to be noticed and pulled, and it matches
+# the age an internal registry mirror some of us develop behind requires before
+# it serves a version: a shorter wait merges versions that mirror cannot
+# install yet, and `npm ci` then fails locally while CI is green.
 #
 # Minor and patch updates arrive as one grouped PR per ecosystem; a major
 # arrives on its own, because it is the one that can break something and wants
@@ -15,7 +18,7 @@ updates:
     schedule:
       interval: "weekly"
     cooldown:
-      default-days: 3
+      default-days: 14
     groups:
       npm-minor-and-patch:
         update-types: ["minor", "patch"]
@@ -30,7 +33,7 @@ updates:
     schedule:
       interval: "weekly"
     cooldown:
-      default-days: 3
+      default-days: 14
     groups:
       actions:
         patterns: ["*"]
@@ -40,7 +43,7 @@ updates:
     schedule:
       interval: "weekly"
     cooldown:
-      default-days: 3
+      default-days: 14
     ignore:
       # The Node major moves only to the next LTS, and only together with
       # tests.yml's node-version and package.json's engines – an odd-numbered
