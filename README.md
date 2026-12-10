@@ -218,6 +218,15 @@ without updating `AREAS` and its messages move to `ovrigt`. A thread or forum
 post counts towards its parent channel. Bots, webhooks and system messages are
 not counted.
 
+**Every known series starts at zero**: each area, each troop found at startup,
+each command and outcome. A counter that has never been incremented has no
+series at all, and Grafana shows a quiet hour as "No data" instead of 0.
+
+**The bot only counts what it can see.** Discord sends a message event only for
+channels the bot may view, and the bot has no role: it sees the channels where
+wsj27-infra gives it an overwrite — the troop channels and `#server-logg`. The
+other areas read 0 until the bot is allowed to view them.
+
 **Active members are counted in memory.** The bot keeps who wrote when for at
 most seven days, to count unique writers, and exports only the count. A restart
 starts the windows from zero, so for a week after one the `7d` figure is too
