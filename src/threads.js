@@ -60,11 +60,13 @@ export async function reopen(thread) {
 /**
  * Reopens every archived private thread in the troop chats. Run on startup,
  * for the threads that were archived while the bot was not listening.
- * Returns how many were reopened.
+ * Each failure gets its own #server-logg line. Returns how many threads were
+ * reopened and how many could not be.
  */
 export async function sweep(guild, log = () => {}) {
   const chatIds = troopChatIds(guild);
   let reopened = 0;
+  let failed = 0;
   for (const chatId of chatIds.keys()) {
     const chat = guild.channels.cache.get(chatId);
     let before;
@@ -79,7 +81,9 @@ export async function sweep(guild, log = () => {}) {
           reopened += 1;
           log(`🧵 avd ${chatIds.get(chatId)}: patrulltråden <#${thread.id}> öppnades igen (arkiverades medan boten var nere)`);
         } catch (error) {
+          failed += 1;
           console.error(`Kunde inte öppna tråd ${thread.id} i ${chat.name}:`, error);
+          log(`⚠️ avd ${chatIds.get(chatId)}: kunde inte öppna patrulltråden <#${thread.id}> igen vid start (${error.code ?? error.message})`);
         }
       }
       if (!page.hasMore || page.threads.size === 0) break;
@@ -89,5 +93,5 @@ export async function sweep(guild, log = () => {}) {
       before = oldest;
     }
   }
-  return reopened;
+  return { reopened, failed };
 }
