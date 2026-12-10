@@ -21,7 +21,7 @@ fail. `git log` has the code if any of it is wanted back.
 ## Commands
 
 | Command | Who | Description |
-|---------|-----|-------------|
+| --- | --- | --- |
 | `/ping` | anyone who can use slash commands | Replies, ephemerally, with uptime and guild count |
 | `/tysta deltagare tid [anledning]` | `Ledare-NN`, administrators | Mutes a participant in troop NN's channels for 10 min – 1 week |
 | `/häv-tystnad deltagare` | same | Lifts a mute early |
@@ -136,7 +136,7 @@ each, to a moderator-only channel (`LOG_CHANNEL_ID`; on the WSJ27 server
 `#server-logg`, shared with the ScoutID bot). Unset, logging is off.
 
 | Line | When |
-|------|------|
+| --- | --- |
 | `🔇 avd NN: **Namn** tystad till … av **Ledare** — ”anledning”` | `/tysta` |
 | `🔈 avd NN: **Namn** kan skriva igen — hävd av **Ledare**` / `tiden gick ut` / `… efter omstart` | `/häv-tystnad`, expiry, reconcile |
 | `🧵 avd NN: patrulltråden #tråd arkiverades av Discord och öppnades igen` | a patrol thread reopened |
@@ -160,7 +160,7 @@ managed in wsj27-infra `discord/permissions.tf` (`troop_chat_wsj27_bot`,
 `troop_forum_wsj27_bot`):
 
 | Channel | Allow |
-|---------|-------|
+| --- | --- |
 | `#NN-djur-chat` | View Channel, Read Message History, Send Messages, Manage Permissions, Manage Threads |
 | `#NN-djur-ledarinfo` | View Channel, Manage Permissions |
 | `#server-logg` | View Channel, Send Messages |
@@ -194,7 +194,7 @@ needs, and a dependency would be one more thing to patch). wsj27-infra sets
 any Ingress; unset, no port is opened.
 
 | Metric | What |
-|--------|------|
+| --- | --- |
 | `wsj27_discord_gateway_ready`, `wsj27_discord_gateway_ping_seconds` | Is the gateway session up, and the heartbeat round trip |
 | `wsj27_discord_guild_members`, `…_guild_members_online` | Discord's approximate member and online counts, fetched every 5 min — without the privileged Guild Members intent the gateway cache cannot count members |
 | `wsj27_discord_messages_total{area}` | Messages written by people, per area |
@@ -236,7 +236,7 @@ low. Storing ids to avoid that would contradict *Storage — none* below.
 
 ## Project structure
 
-```
+```text
 src/
 ├── index.js              Gateway client, activity, command handlers
 ├── deploy-commands.js    Slash command registration
@@ -288,13 +288,24 @@ This repository builds the image and nothing else.
 pushes `ghcr.io/scouterna/wsj27-discord-bot:<sha7>` — the short commit SHA,
 never `latest`. There are no Kubernetes manifests here any more.
 
-[tests.yml](.github/workflows/tests.yml) runs ESLint (`npm run lint`), the
-Prettier check (`npm run format:check`) and `npm test` on every pull request
-and every push to another branch, and `publish.yml` runs it first: a commit
-that fails them never becomes an image. Fix formatting with `npm run format`;
-Markdown is left alone on purpose (`.prettierignore`). It also fails if
-`package-lock.json` resolves from anything but the public npm registry, since
-the image build depends on that.
+[tests.yml](.github/workflows/tests.yml) runs `npm run check:lint` (ESLint),
+`check:format` (Prettier), `check:markdown` (markdownlint) and `npm test` on
+every pull request and every push to another branch, each as its own step so one
+run reports every failure, and `publish.yml` runs it first: a commit that fails
+them never becomes an image. Fix formatting with `npm run format`; Prettier
+leaves Markdown alone on purpose (`.prettierignore`), and markdownlint checks
+its structure without its line length. The workflow also lints itself with
+actionlint, and fails if `package-lock.json` resolves from anything but the
+public npm registry, since the image build depends on that.
+
+`npm install` points git at [.githooks/](.githooks): `commit-msg` holds the
+message to [commitlint.config.js](commitlint.config.js) (Conventional Commits,
+scope allowed), and `pre-push` runs the same checks and tests as CI, stopping at
+the first failure.
+
+Dependencies are pinned to exact versions. Dependabot proposes updates weekly,
+once a release is 14 days old ([dependabot.yml](.github/dependabot.yml) says
+why); add a new one with `npm install -E`.
 
 The bot is deployed from [Scouterna/wsj27-infra](https://github.com/Scouterna/wsj27-infra):
 [`k8s/prod/discord-wsj27-bot.yaml`](https://github.com/Scouterna/wsj27-infra/blob/main/k8s/prod/discord-wsj27-bot.yaml),

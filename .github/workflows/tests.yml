@@ -1,9 +1,9 @@
 name: Tests
 
-# Runs lint, the formatting check and `npm test` on every pull request and every
-# push to a branch other than main. main is covered through publish.yml, which
-# calls this workflow before it builds, so a commit that breaks them never
-# becomes an image.
+# Lint, formatting, Markdown and `npm test` on every pull request and every push
+# to a branch other than main. main is covered through publish.yml, which calls
+# this workflow before it builds, so a commit that breaks them never becomes an
+# image.
 
 on:
   pull_request:
@@ -15,11 +15,30 @@ on:
 permissions:
   contents: read
 
+# Pushing again to a branch cancels the run it superseded, so three pushes in a
+# minute cost one run. Never on main: there this runs inside publish.yml, and a
+# cancelled test would leave a commit without an image.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+
+      - name: Lint the workflows
+        # The workflow files are exactly what cannot be checked any other way
+        # than by pushing and watching. shellcheck is preinstalled on the
+        # runner, and actionlint uses it for `run:` blocks.
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+        run: |
+          curl -fsSL "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            | tar -xz -C /usr/local/bin actionlint
+          actionlint -color
 
       - uses: actions/setup-node@v7
         with:
@@ -42,15 +61,24 @@ jobs:
           fi
           echo "all resolved URLs point at registry.npmjs.org"
 
-      - run: npm ci
+      - name: Install dependencies
+        id: install
+        run: npm ci
 
+      # One step per check, each running even after a sibling failed, so one run
+      # reports every problem rather than only the first.
       - name: Lint
-        run: npm run lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run check:lint
 
-      # Fixed locally with `npm run format`. Markdown is excluded on purpose —
-      # see .prettierignore.
       - name: Formatting
-        run: npm run format:check
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run check:format
+
+      - name: Markdown
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run check:markdown
 
       - name: Unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm test

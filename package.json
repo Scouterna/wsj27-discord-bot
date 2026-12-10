@@ -11,10 +11,12 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "deploy": "node src/deploy-commands.js",
-    "test": "node --test",
-    "lint": "eslint .",
+    "check:format": "prettier --check .",
+    "check:lint": "eslint --max-warnings 0 .",
+    "check:markdown": "markdownlint-cli2",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "prepare": "git config core.hooksPath .githooks || true",
+    "test": "node --test"
   },
   "keywords": [
     "discord",
@@ -28,10 +30,17 @@
     "dotenv": "18.0.10"
   },
   "devDependencies": {
+    "@commitlint/cli": "21.2.4",
+    "@commitlint/config-conventional": "21.2.4",
     "@eslint/js": "10.0.1",
     "@types/node": "24.19.4",
     "eslint": "10.15.0",
+    "eslint-plugin-n": "18.6.0",
+    "eslint-plugin-no-secrets": "2.3.3",
+    "eslint-plugin-promise": "7.3.0",
+    "eslint-plugin-regexp": "3.3.3",
     "globals": "17.14.0",
+    "markdownlint-cli2": "0.24.2",
     "prettier": "3.10.1"
   }
 }
