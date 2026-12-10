@@ -1,0 +1,49 @@
+# Weekly update pull requests, so the bot does not fall behind its sibling
+# Scouterna/discord-scoutid-linked-role between the times someone looks.
+#
+# A release must be three days old before it is proposed, so a compromised or
+# broken publish has time to be noticed and pulled before it reaches a PR.
+#
+# Minor and patch updates arrive as one grouped PR per ecosystem; a major
+# arrives on its own, because it is the one that can break something and wants
+# its own review.
+
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # The types follow the Node major the bot runs on, not the newest one.
+      # Bumped by hand together with the Dockerfile and tests.yml.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    ignore:
+      # The Node major moves only to the next LTS, and only together with
+      # tests.yml's node-version and package.json's engines – an odd-numbered
+      # release would otherwise be proposed as soon as it ships.
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
