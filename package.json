@@ -11,9 +11,16 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "deploy": "node src/deploy-commands.js",
-    "test": "node --test"
+    "test": "node --test",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
-  "keywords": ["discord", "bot", "wsj27"],
+  "keywords": [
+    "discord",
+    "bot",
+    "wsj27"
+  ],
   "author": "Petter Sandholdt <petter@sandholdt.se>",
   "license": "MIT",
   "dependencies": {
@@ -21,6 +28,10 @@
     "dotenv": "^16.4.5"
   },
   "devDependencies": {
-    "@types/node": "^22.10.2"
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.10.2",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0",
+    "prettier": "^3.10.1"
   }
 }
