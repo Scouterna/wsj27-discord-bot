@@ -53,9 +53,10 @@ client.once("clientReady", async () => {
       summary.push("⚠️ kunde inte läsa tillbaka tystnaderna");
     }
     try {
-      const reopened = await sweep(guild, eventLog.log);
-      console.log(`🧵 Öppnade ${reopened} arkiverade patrulltrådar i ${guild.id}`);
+      const { reopened, failed } = await sweep(guild, eventLog.log);
+      console.log(`🧵 Öppnade ${reopened} arkiverade patrulltrådar i ${guild.id}, ${failed} misslyckades`);
       summary.push(`${reopened} patrulltrådar öppnade igen`);
+      if (failed > 0) summary.push(`⚠️ ${failed} patrulltrådar gick inte att öppna`);
     } catch (error) {
       console.error(`Kunde inte gå igenom patrulltrådar i ${guild.id}:`, error);
       summary.push(`⚠️ kunde inte gå igenom patrulltrådarna (${error.code ?? error.message})`);

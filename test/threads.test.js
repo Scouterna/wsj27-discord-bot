@@ -94,7 +94,7 @@ test("sweep pages through all archived private threads and skips locked ones", a
   ]);
 
   const lines = [];
-  assert.equal(await sweep(guild, (l) => lines.push(l)), 2);
+  assert.deepEqual(await sweep(guild, (l) => lines.push(l)), { reopened: 2, failed: 0 });
   assert.equal(lines.length, 2, "one #server-logg line per reopened thread");
   assert.match(lines[0], /avd 01: patrulltråden <#a>/);
   assert.equal(a.edits.length, 1);
@@ -117,4 +117,25 @@ test("sweep stops rather than loop if a page does not move the cursor", async ()
   ]);
   await sweep(guild);
   assert.equal(calls.length, 2);
+});
+
+test("sweep counts and logs a thread it cannot reopen, and carries on", async () => {
+  const a = archived("a", 2000);
+  a.edit = async () => {
+    throw Object.assign(new Error("Missing Access"), { code: 50001 });
+  };
+  const b = archived("b", 1000);
+  const { guild } = fakeGuild([{ threads: collection([a, b]), hasMore: false }]);
+
+  const lines = [];
+  const original = console.error;
+  console.error = () => {};
+  try {
+    assert.deepEqual(await sweep(guild, (l) => lines.push(l)), { reopened: 1, failed: 1 });
+  } finally {
+    console.error = original;
+  }
+  assert.equal(b.edits.length, 1);
+  assert.equal(lines.length, 2);
+  assert.match(lines[0], /⚠️ avd 01: kunde inte öppna patrulltråden <#a> igen vid start \(50001\)/);
 });
